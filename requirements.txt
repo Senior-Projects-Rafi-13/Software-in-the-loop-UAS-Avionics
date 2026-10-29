@@ -1,6 +1,0 @@
-# Pi-side (companion) software and SIL tooling
-mavsdk>=3.0           # MAVLink to PX4 (SITL over UDP, Pixhawk 6C over serial on the Pi) - PX4 backends only
-pymavlink>=2.4.40     # SIL harness: GPS feed + ground truth from PX4 SITL
-numpy>=1.24
-pyyaml>=6.0
-matplotlib>=3.7
