@@ -1,0 +1,7 @@
+name: nominal
+description: >
+  Full mission: take off, fly to the area of interest, search until the marker
+  is inside the camera's field of view, average the marker fixes, relay them to
+  the rover over Wi-Fi, return and land. No failures.
+expect:
+  mission_result: success

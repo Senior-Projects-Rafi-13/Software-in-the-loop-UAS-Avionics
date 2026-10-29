@@ -1,0 +1,128 @@
+# =============================================================================
+#  UAS Avionics Software-in-the-Loop (SIL) - base configuration
+#  ASEN 4018 (AY 26-27) UAS + Rover project
+#
+#  Every scenario in ../scenarios/ starts from this file and overrides keys.
+#  Units: metres, seconds, degrees unless the key says otherwise.
+#  Frame: local NED (North-East-Down) with the origin at the drone's home /
+#         takeoff point on the ground.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Test site (outdoor, 30 m x 30 m) and requirement limits
+# -----------------------------------------------------------------------------
+site:
+  name: "Outdoor test field 30x30 m"
+  home_lat: 40.0076          # placeholder (CU Boulder area); set to the real field
+  home_lon: -105.2659
+  home_alt_amsl: 1625.0
+  field_size_m: [30.0, 30.0]          # North x East extent of the field
+  field_origin_ned: [-2.0, -2.0]      # field SW corner relative to home (home is 2 m in from the corner)
+  area_of_interest:
+    center_ned: [20.0, 20.0]          # centre of the 5 x 5 m search box
+    size_m: [5.0, 5.0]                # RFP: area of interest ~5 x 5 m
+
+requirements:
+  max_alt_agl_m: 2.0                  # UAS-4
+  max_speed_m_s: 0.5                  # UAS-4
+  marker_accuracy_m: 0.30             # UAS-3 (30 cm radius)
+  min_endurance_min: 15.0             # UAS-2
+  override_response_s: 0.20           # manual-interrupt trade study design target (200 ms)
+  return_tolerance_m: 1.0             # derived: land within 1 m of start (UAS-3.5)
+
+# -----------------------------------------------------------------------------
+# Target marker (location of interest)
+# -----------------------------------------------------------------------------
+marker:
+  id: 7                               # reported to the rover
+  position_ned: random_in_aoi         # or [n, e] in metres from home
+  margin_m: 0.4                       # keep random placements this far inside the AOI edge
+
+# -----------------------------------------------------------------------------
+# Component models - one block per chosen avionics component
+# -----------------------------------------------------------------------------
+
+# Holybro Pixhawk 6C running PX4 (the REAL PX4 firmware runs in px4_gz / px4_sih)
+flight_controller:
+  px4_version: "v1.15.4"
+  px4_params_file: components/flight_controller/px4_sil.params
+  offboard_rate_hz: 20                # PX4 needs >= 2 Hz; offboard loss after COM_OF_LOSS_T
+
+# Raspberry Pi 5 (4 GB) companion computer
+companion:
+  program: marker_search              # which file in components/onboard_computer/programs/ runs on the Pi
+  mavlink_url_sitl: "udpin://0.0.0.0:14540"         # PX4 SITL "onboard" MAVLink instance
+  mavlink_url_hw:   "serial:///dev/ttyAMA0:921600"  # Pi 5 GPIO14/15 -> Pixhawk TELEM2
+  mavsdk_server_port: 50051
+  cruise_speed_m_s: 0.40              # stays under the 0.5 m/s limit with margin
+  flight_alt_m: 1.5                   # stays under the 2 m ceiling with margin
+  waypoint_accept_radius_m: 0.25
+  search_margin_m: 0.25               # grow the search box by this on every side
+  takeoff_timeout_s: 30
+  confirm_samples: 15                 # marker fixes averaged before reporting
+  confirm_timeout_s: 20
+  report_timeout_s: 60                # give up waiting for the rover ACK after this
+
+# Camera Module 3 Wide, downward-facing: field of view only
+camera:
+  hfov_deg: 102.0
+  vfov_deg: 67.0
+  frame_rate_hz: 10
+
+# GPS (H-RTK F9P): reading = true position + random error (fresh each reading)
+# On the PX4 backends these readings ARE the Pixhawk's GPS: they are sent to PX4
+# (components/gnss/px4_gps_feed.py) and PX4's EKF2 flies on them.
+gps:
+  sigma_h_m: 0.02                     # North / East, 1-sigma (RTK-fixed class; ~1.5 for a standard fix)
+  sigma_v_m: 0.05                     # Down, 1-sigma
+  rate_hz: 10                         # F9P navigation rate
+  corr_time_s: 0                      # 0 = new independent error each reading; >0 = slowly wandering error (s)
+
+# IMU (on the Pixhawk): reading = true value + random error (fresh each reading)
+# sigma_accel / sigma_gyro set the noise on every sample of PX4's simulated IMU
+# (SIH_ACC_NOISE / SIH_GYR_NOISE, SIL patch). The imu data stream shows how far
+# PX4's attitude estimate is from the truth.
+imu:
+  sigma_accel_m_s2: 0.05
+  sigma_gyro_deg_s: 0.2
+
+# Outdoor wind (px4_sih: pushes the simulated drone through PX4's drag model;
+# PX4's controllers must hold position against it). Scenarios override this.
+wind:
+  mean_ne_m_s: [0.0, 0.0]             # steady wind blowing TOWARDS North / East [m/s]
+  gust_sigma_m_s: 0.0                 # random gusts, 1-sigma [m/s]
+  gust_tau_s: 2.0                     # how long a gust lasts (time constant) [s]
+
+# ELRS 2.4 GHz receiver -> Pixhawk RC input (CRSF). In SIL the pilot's sticks
+# reach PX4 as MAVLink MANUAL_CONTROL, with the ELRS latency added here.
+elrs:
+  mavlink_url_sitl: "udpin://0.0.0.0:14030"   # PX4 SITL payload MAVLink instance (keeps 14550 free for QGC)
+  mavsdk_server_port: 50052
+  packet_rate_hz: 50
+  link_latency_ms: 6.5
+  stick_override_level: 0.6           # stick deflection the "pilot" uses (> COM_RC_STICK_OV 30 %)
+
+# Wi-Fi (drone <-> rover / base station): possible when within range and no outage
+wifi:
+  range_m: 90.0                       # 2.4 GHz range from the comms trade study
+  base_station_ned: [0.0, -2.0]       # where the rover / base station sits (m from home)
+  outages: []                         # [start_s, duration_s] in sim time; scenarios add these
+  telemetry_rate_hz: 2                # drone -> rover pose heartbeat
+  report_retry_s: 0.5
+
+# -----------------------------------------------------------------------------
+# Simulation control
+# -----------------------------------------------------------------------------
+sim:
+  # px4_sih   = the real PX4 flight software (v1.15.4, what the Pixhawk 6C runs) with
+  #             PX4's built-in physics. STANDARD: every run tests how PX4 itself reacts.
+  # px4_gz    = real PX4 with Gazebo physics (needs Gazebo Harmonic + a GPU)
+  backend: px4_sih
+  transport: pymavlink                # PX4 backends: pymavlink (verified on real PX4) | mavsdk
+  px4_autostart: true                 # start a fresh PX4 SITL for every run and stop it afterwards
+  px4_dir: ~/PX4-Autopilot            # where PX4 is built (Linux / WSL path); env PX4_DIR overrides
+  wsl_distro: "Ubuntu-22.04"                      # Windows: WSL distro that has PX4 ("" = WSL default)
+  gz_headless: true                   # px4_gz: no Gazebo window
+  seed: 1
+  timeout_s: 900
+  log_dir: runs

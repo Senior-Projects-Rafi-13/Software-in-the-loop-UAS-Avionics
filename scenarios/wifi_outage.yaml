@@ -1,0 +1,9 @@
+name: wifi_outage
+description: >
+  Wi-Fi is unavailable for 15 s starting the moment the drone reports the
+  marker. The Pi keeps re-sending until the link is possible again and the
+  rover ACKs, then returns home.
+events:
+  - {at_phase: REPORT, delay_s: 0, action: wifi_outage, duration: 15}
+expect:
+  mission_result: success

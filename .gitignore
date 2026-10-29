@@ -1,0 +1,15 @@
+# Simulation results (regenerate with run_sim.py; real-PX4 runs are ~50 MB each)
+runs/
+*.ulg
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

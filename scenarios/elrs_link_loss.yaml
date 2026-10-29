@@ -1,0 +1,11 @@
+name: elrs_link_loss
+description: >
+  The ELRS link drops for 6 s during TRANSIT. PX4 must trigger the RC-loss
+  failsafe (NAV_RCL_ACT = Return) because manual override is no longer
+  available; the Pi sees the FC leave OFFBOARD and stops commanding.
+events:
+  - {at_phase: TRANSIT, delay_s: 8, action: elrs_link_loss, duration: 6.0}
+expect:
+  mission_result: pilot_control
+  marker_reported: false
+  modes_seen: [RETURN_TO_LAUNCH]

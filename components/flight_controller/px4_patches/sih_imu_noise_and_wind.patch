@@ -1,0 +1,145 @@
+diff --git a/src/modules/simulation/simulator_sih/sih.cpp b/src/modules/simulation/simulator_sih/sih.cpp
+index 1fa0765..7575588 100644
+--- a/src/modules/simulation/simulator_sih/sih.cpp
++++ b/src/modules/simulation/simulator_sih/sih.cpp
+@@ -264,6 +264,13 @@ void Sih::parameters_updated()
+ 	_distance_snsr_override = _sih_distance_snsr_override.get();
+ 
+ 	_T_TAU = _sih_thrust_tau.get();
++
++	// [SIL patch] IMU noise and wind
++	_acc_noise = _sih_acc_noise.get();
++	_gyr_noise = _sih_gyr_noise.get();
++	_wind_mean = Vector3f(_sih_wind_n.get(), _sih_wind_e.get(), 0.0f);
++	_gust_std = fmaxf(_sih_wind_gust.get(), 0.0f);
++	_gust_tau = fmaxf(_sih_wind_tau.get(), 0.1f);
+ }
+ 
+ void Sih::init_variables()
+@@ -304,7 +311,7 @@ void Sih::generate_force_and_torques()
+ 		_Mt_B = Vector3f(_L_ROLL * _T_MAX * (-_u[0] + _u[1] + _u[2] - _u[3]),
+ 				 _L_PITCH * _T_MAX * (+_u[0] - _u[1] + _u[2] - _u[3]),
+ 				 _Q_MAX * (+_u[0] + _u[1] - _u[2] - _u[3]));
+-		_Fa_I = -_KDV * _v_I;   // first order drag to slow down the aircraft
++		_Fa_I = -_KDV * (_v_I - (_wind_mean + _gust));   // first order drag, relative to the air [SIL patch: wind]
+ 		_Ma_B = -_KDW * _w_B;   // first order angular damper
+ 
+ 	} else if (_vehicle == VehicleType::FW) {
+@@ -374,6 +381,15 @@ void Sih::equations_of_motion(const float dt)
+ {
+ 	_C_IB = matrix::Dcm<float>(_q); // body to inertial transformation
+ 
++	// [SIL patch] gusts: first-order Gauss-Markov process (std _gust_std, time constant _gust_tau)
++	if (_gust_std > 0.0f) {
++		const float k = _gust_std * sqrtf(2.0f * dt / _gust_tau);
++		_gust += -_gust * (dt / _gust_tau) + Vector3f(k * generate_wgn(), k * generate_wgn(), 0.3f * k * generate_wgn());
++
++	} else {
++		_gust.setZero();
++	}
++
+ 	// Equations of motion of a rigid body
+ 	_p_I_dot = _v_I;                        // position differential
+ 	_v_I_dot = (_W_I + _Fa_I + _C_IB * _T_B) / _MASS;   // conservation of linear momentum
+@@ -437,8 +453,11 @@ void Sih::reconstruct_sensors_signals(const hrt_abstime &time_now_us)
+ 	//     In 2018 IEEE International Conference on Robotics and Automation (ICRA), pp. 6573-6580. IEEE, 2018.
+ 
+ 	// IMU
+-	Vector3f acc = _C_IB.transpose() * (_v_I_dot - Vector3f(0.0f, 0.0f, CONSTANTS_ONE_G)) + noiseGauss3f(0.5f, 1.7f, 1.4f);
+-	Vector3f gyro = _w_B + noiseGauss3f(0.14f, 0.07f, 0.03f);
++	// [SIL patch] SIH_ACC_NOISE / SIH_GYR_NOISE >= 0 replace the stock noise levels
++	Vector3f acc = _C_IB.transpose() * (_v_I_dot - Vector3f(0.0f, 0.0f, CONSTANTS_ONE_G))
++		       + (_acc_noise >= 0.0f ? noiseGauss3f(_acc_noise, _acc_noise, _acc_noise) : noiseGauss3f(0.5f, 1.7f, 1.4f));
++	Vector3f gyro = _w_B + (_gyr_noise >= 0.0f ? noiseGauss3f(_gyr_noise, _gyr_noise, _gyr_noise)
++				: noiseGauss3f(0.14f, 0.07f, 0.03f));
+ 
+ 	// update IMU every iteration
+ 	_px4_accel.update(time_now_us, acc(0), acc(1), acc(2));
+diff --git a/src/modules/simulation/simulator_sih/sih.hpp b/src/modules/simulation/simulator_sih/sih.hpp
+index a422797..0195226 100644
+--- a/src/modules/simulation/simulator_sih/sih.hpp
++++ b/src/modules/simulation/simulator_sih/sih.hpp
+@@ -249,6 +249,9 @@ private:
+ 
+ 	// parameters
+ 	float _MASS, _T_MAX, _Q_MAX, _L_ROLL, _L_PITCH, _KDV, _KDW, _H0, _T_TAU;
++	// [SIL patch] IMU noise and wind (UAS avionics SIL)
++	float _acc_noise{-1.f}, _gyr_noise{-1.f}, _gust_std{0.f}, _gust_tau{2.f};
++	matrix::Vector3f _wind_mean{}, _gust{};
+ 	double _LAT0, _LON0, _COS_LAT0;
+ 	matrix::Vector3f _W_I;  // weight of the vehicle in inertial frame [N]
+ 	matrix::Matrix3f _I;    // vehicle inertia matrix
+@@ -280,6 +283,12 @@ private:
+ 		(ParamFloat<px4::params::SIH_DISTSNSR_MAX>) _sih_distance_snsr_max,
+ 		(ParamFloat<px4::params::SIH_DISTSNSR_OVR>) _sih_distance_snsr_override,
+ 		(ParamFloat<px4::params::SIH_T_TAU>) _sih_thrust_tau,
+-		(ParamInt<px4::params::SIH_VEHICLE_TYPE>) _sih_vtype
++		(ParamInt<px4::params::SIH_VEHICLE_TYPE>) _sih_vtype,
++		(ParamFloat<px4::params::SIH_ACC_NOISE>) _sih_acc_noise,
++		(ParamFloat<px4::params::SIH_GYR_NOISE>) _sih_gyr_noise,
++		(ParamFloat<px4::params::SIH_WIND_N>) _sih_wind_n,
++		(ParamFloat<px4::params::SIH_WIND_E>) _sih_wind_e,
++		(ParamFloat<px4::params::SIH_WIND_GUST>) _sih_wind_gust,
++		(ParamFloat<px4::params::SIH_WIND_TAU>) _sih_wind_tau
+ 	)
+ };
+diff --git a/src/modules/simulation/simulator_sih/sih_params.c b/src/modules/simulation/simulator_sih/sih_params.c
+index 60dd336..178ead1 100644
+--- a/src/modules/simulation/simulator_sih/sih_params.c
++++ b/src/modules/simulation/simulator_sih/sih_params.c
+@@ -338,3 +338,55 @@ PARAM_DEFINE_FLOAT(SIH_T_TAU, 0.05f);
+  * @group Simulation In Hardware
+  */
+ PARAM_DEFINE_INT32(SIH_VEHICLE_TYPE, 0);
++
++/**
++ * [SIL patch] Accelerometer noise, 1-sigma per sample (all axes)
++ *
++ * Negative = PX4's stock SIH noise (0.5 / 1.7 / 1.4 m/s^2).
++ *
++ * @unit m/s^2
++ * @group Simulation In Hardware
++ */
++PARAM_DEFINE_FLOAT(SIH_ACC_NOISE, -1.0f);
++
++/**
++ * [SIL patch] Gyroscope noise, 1-sigma per sample (all axes)
++ *
++ * Negative = PX4's stock SIH noise (0.14 / 0.07 / 0.03 rad/s).
++ *
++ * @unit rad/s
++ * @group Simulation In Hardware
++ */
++PARAM_DEFINE_FLOAT(SIH_GYR_NOISE, -1.0f);
++
++/**
++ * [SIL patch] Mean wind, North component (multicopter)
++ *
++ * @unit m/s
++ * @group Simulation In Hardware
++ */
++PARAM_DEFINE_FLOAT(SIH_WIND_N, 0.0f);
++
++/**
++ * [SIL patch] Mean wind, East component (multicopter)
++ *
++ * @unit m/s
++ * @group Simulation In Hardware
++ */
++PARAM_DEFINE_FLOAT(SIH_WIND_E, 0.0f);
++
++/**
++ * [SIL patch] Gust strength, 1-sigma (multicopter)
++ *
++ * @unit m/s
++ * @group Simulation In Hardware
++ */
++PARAM_DEFINE_FLOAT(SIH_WIND_GUST, 0.0f);
++
++/**
++ * [SIL patch] Gust time constant
++ *
++ * @unit s
++ * @group Simulation In Hardware
++ */
++PARAM_DEFINE_FLOAT(SIH_WIND_TAU, 2.0f);

@@ -1,0 +1,9 @@
+# Scripts and patches run inside Ubuntu/WSL: keep Linux line endings even on Windows
+*.sh     text eol=lf
+*.patch  text eol=lf
+*.params text eol=lf
+*.py     text eol=lf
+*.yaml   text eol=lf
+*.md     text eol=lf
+# PowerShell scripts: Windows line endings
+*.ps1    text eol=crlf

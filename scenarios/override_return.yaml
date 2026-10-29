@@ -1,0 +1,10 @@
+name: override_return
+description: >
+  UAS-5: the marker is found and reported, then the pilot takes over during
+  RETURN and flies the RTL switch. Checks override in the last autonomous phase.
+events:
+  - {at_phase: RETURN, delay_s: 8, action: stick_override, axis: roll, duration: 1.0}
+  - {at_phase: PILOT_CONTROL, delay_s: 3, action: mode_switch, mode: RTL}
+expect:
+  mission_result: pilot_control
+  modes_seen: [POSCTL, RETURN_TO_LAUNCH]

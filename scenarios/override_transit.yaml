@@ -1,0 +1,12 @@
+name: override_transit
+description: >
+  UAS-5: the safety pilot pushes the roll stick during TRANSIT. PX4 must leave
+  OFFBOARD for Position mode within 200 ms (COM_RC_OVERRIDE), the Pi must stop
+  commanding, and the pilot then flips the RTL switch to bring it home.
+events:
+  - {at_phase: TRANSIT, delay_s: 10, action: stick_override, axis: roll, duration: 2.0}
+  - {at_phase: PILOT_CONTROL, delay_s: 4, action: mode_switch, mode: RTL}
+expect:
+  mission_result: pilot_control
+  marker_reported: false
+  modes_seen: [POSCTL, RETURN_TO_LAUNCH]

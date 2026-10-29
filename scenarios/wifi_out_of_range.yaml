@@ -1,0 +1,8 @@
+name: wifi_out_of_range
+description: >
+  The rover / base station is parked 78 m south-west of home, so the drone is
+  beyond Wi-Fi range while it searches and reports. The report is only
+  delivered once the drone flies back into range on the way home.
+wifi: {base_station_ned: [-55.0, -55.0]}
+expect:
+  mission_result: success

@@ -1,0 +1,10 @@
+name: imu_vibration
+description: >
+  Badly mounted Pixhawk / unbalanced props: IMU noise 20x the standard
+  (1 m/s^2 accel, 4 deg/s gyro per sample - about what PX4's stock SIH uses).
+  Shows how PX4's estimator and the altitude / speed limits cope with vibration.
+imu: {sigma_accel_m_s2: 1.0, sigma_gyro_deg_s: 4.0}
+expect:
+  mission_result: success
+  # Expected to break the limits - this scenario shows why vibration isolation matters
+  known_fails: [UAS-4a, UAS-4b]

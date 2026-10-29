@@ -1,0 +1,12 @@
+name: companion_crash
+description: >
+  Decoupled-architecture check: the Raspberry Pi 5 software hangs mid-search
+  (setpoints stop). PX4 must detect offboard loss within COM_OF_LOSS_T and drop
+  to Position mode on its own; the pilot then uses the RTL switch.
+events:
+  - {at_phase: SEARCH, delay_s: 3, action: companion_crash}
+  - {at_phase: COMPANION_CRASH, delay_s: 5, action: mode_switch, mode: RTL}
+expect:
+  mission_result: companion_crashed
+  marker_reported: false
+  modes_seen: [POSCTL, RETURN_TO_LAUNCH]

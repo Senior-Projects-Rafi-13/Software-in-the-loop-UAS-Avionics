@@ -1,0 +1,13 @@
+name: override_search
+description: >
+  UAS-5: stick override in the SEARCH phase, then the pilot lands manually with
+  the LAND switch where it is (returns_home not required).
+marker: {position_ned: [22.0, 21.8]}
+events:
+  - {at_phase: SEARCH, delay_s: 2, action: stick_override, axis: pitch, duration: 1.5}
+  - {at_phase: PILOT_CONTROL, delay_s: 3, action: mode_switch, mode: LAND}
+expect:
+  mission_result: pilot_control
+  marker_reported: false
+  returns_home: false
+  modes_seen: [POSCTL, LAND]

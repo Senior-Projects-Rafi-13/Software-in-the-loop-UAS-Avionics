@@ -1,0 +1,9 @@
+name: wind_gusts
+description: >
+  Outdoor wind at the test field: a steady 3 m/s wind from the west with
+  1 m/s random gusts (PX4 SIH physics; needs the SIL patch). PX4's position
+  controller has to hold the track and the 0.5 m/s ground-speed limit while
+  leaning into the wind.
+wind: {mean_ne_m_s: [0.0, 3.0], gust_sigma_m_s: 1.0, gust_tau_s: 2.0}
+expect:
+  mission_result: success

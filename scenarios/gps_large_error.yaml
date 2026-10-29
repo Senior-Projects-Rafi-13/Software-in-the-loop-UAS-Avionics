@@ -1,0 +1,13 @@
+name: gps_large_error
+description: >
+  Same mission with a non-RTK GPS: 1.5 m random horizontal error (1-sigma),
+  wandering slowly over ~60 s like a real standard GPS; height error 0.1 m.
+  PX4 flies on these readings, so the drone follows the GPS error. Shows
+  whether a standard GPS can meet the 30 cm marker, 1 m return, field and
+  speed requirements.
+gps: {sigma_h_m: 1.5, sigma_v_m: 0.1, corr_time_s: 60}
+expect:
+  # Searching with a 1.5 m error can miss the marker altogether
+  mission_result: [success, marker_not_found]
+  # Expected to miss these - this scenario is the evidence for an RTK GPS.
+  known_fails: [UAS-3.3, UAS-3.4, UAS-3.5, SITE, UAS-4b]

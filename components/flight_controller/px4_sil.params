@@ -1,0 +1,39 @@
+# PX4 v1.15 parameters applied to the simulated Pixhawk 6C at the start of every
+# PX4 SIL run (components/flight_controller/px4_params.py uploads them over MAVLink).
+# Format: NAME  VALUE  TYPE(int|float)   # why
+#
+# Copy the "HW" ones to the real Pixhawk 6C too. Lines tagged SIL-ONLY must be
+# changed for hardware (see the notes).
+
+# --- Manual override (ELRS) - UAS-5 / R-5 -----------------------------------
+COM_RC_IN_MODE      1     int    # SIL-ONLY: sticks arrive as MAVLink MANUAL_CONTROL. HW: 0 (RC transmitter only)
+COM_RC_OVERRIDE     3     int    # HW: stick movement overrides Auto (bit0) AND Offboard (bit1) modes
+COM_RC_STICK_OV     30.0  float  # HW: >30 % stick deflection = pilot takes over (Position mode)
+COM_RC_LOSS_T       0.5   float  # HW: ELRS link considered lost after 0.5 s
+NAV_RCL_ACT         2     int    # HW: ELRS lost -> Return (RTL)
+COM_FAIL_ACT_T      5.0   float  # HW: PX4 default, made explicit - FOUND IN SIL: on ELRS loss PX4 v1.15 first
+                                 #     HOLDS in place for this long, then starts Return (0.7 s + 5 s in SIL).
+                                 #     Lower it if the team wants Return sooner.
+
+# --- Companion (Pi 5) link loss - decoupled architecture ---------------------
+COM_OF_LOSS_T       1.0   float  # HW: offboard setpoints missing for 1 s = Pi failed
+COM_OBL_RC_ACT      0     int    # HW: ...then Position mode (hover, pilot has the sticks)
+NAV_DLL_ACT         0     int    # HW: ground-station link is optional (Wi-Fi), no failsafe on it
+
+# --- Flight envelope - UAS-4 (<= 2 m AGL, <= 0.5 m/s) -----------------------
+MPC_XY_VEL_MAX      0.45  float  # HW: horizontal speed cap (also caps cruise + manual speed); 10 % under the 0.5 m/s limit for gust overshoot
+MPC_TKO_SPEED       1.0   float  # HW: slowest takeoff climb PX4 allows
+MPC_LAND_SPEED      0.6   float  # HW: slowest landing descent PX4 allows
+MIS_TAKEOFF_ALT     1.5   float  # HW
+RTL_RETURN_ALT      1.5   float  # HW: return at 1.5 m (default 60 m would break UAS-4)
+RTL_DESCEND_ALT     1.5   float  # HW
+RTL_LAND_DELAY      0.0   float  # HW: land immediately on arrival
+RTL_CONE_ANG        0     int    # HW: FOUND IN SIL - with the default cone (45) PX4 v1.15 RTL climbs to
+                                 #     2 x NAV_ACC_RAD = 4 m above home, breaking the 2 m limit and
+                                 #     tripping the geofence. 0 = return at RTL_RETURN_ALT (1.5 m)
+GF_MAX_VER_DIST     2.0   float  # HW: geofence ceiling 2 m above home
+GF_MAX_HOR_DIST     45.0  float  # HW: 30 x 30 m field diagonal from home + margin
+GF_ACTION           2     int    # HW: geofence breach -> Hold
+
+# --- Simulation helpers ------------------------------------------------------
+SYS_FAILURE_EN      1     int    # SIL-ONLY: allow GPS failure injection. HW: 0

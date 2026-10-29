@@ -1,0 +1,15 @@
+name: gps_loss
+description: >
+  The GPS receiver stops during SEARCH (the SIL stops sending PX4 its GPS).
+  PX4 v1.15 with the ELRS link up drops out of OFFBOARD to Altitude mode (no
+  position hold - the drone drifts) and the Pi stops commanding. PX4 refuses
+  the LAND switch without a position estimate, so the safety pilot lands by
+  hand with the throttle stick.
+events:
+  - {at_phase: SEARCH, delay_s: 3, action: gps_failure}
+  - {at_phase: PILOT_CONTROL, delay_s: 3, action: manual_descent, duration: 12}
+expect:
+  mission_result: pilot_control
+  marker_reported: false
+  returns_home: false
+  modes_seen: [ALTCTL]
