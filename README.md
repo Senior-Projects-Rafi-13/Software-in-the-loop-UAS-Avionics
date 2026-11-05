@@ -202,3 +202,11 @@ Every scenario was flown on PX4 v1.15.4 SITL (SIH physics), scored on the true p
 - **On the Pi 5:** use `companion.mavlink_url_hw` (`serial:///dev/ttyAMA0:921600`), with PX4 `MAV_1_CONFIG=TELEM2` and `SER_TEL2_BAUD=921600`.
 - **Parameters:** load `components/flight_controller/px4_sil.params`, after changing the `SIL-ONLY` lines.
 - **Camera and Wi-Fi:** replace the camera reading with real marker detection, and point the Wi-Fi link at the rover.
+
+## Related repos
+
+| Repo | What it is |
+|---|---|
+| [UAS-GCS-Software](https://github.com/Senior-Projects-Rafi-13/UAS-GCS-Software) | Ground station (laptop): map, telemetry, Hold / Return / Land, NTRIP relay |
+| [UAS-Pi-Software](https://github.com/Senior-Projects-Rafi-13/UAS-Pi-Software) | `pi-bridge` on the Pi 5: MAVLink router, RTCM injection, Pi health. GCS ↔ Pi contract in `PROTOCOL.md` |
+| [Software-in-the-loop-UAS-Avionics](https://github.com/Senior-Projects-Rafi-13/Software-in-the-loop-UAS-Avionics) | PX4 SIL of the avionics and the Pi mission code. HITL bench plan on branch `hitl-bench` (`docs/HITL_BENCH.md`) |
